@@ -40,7 +40,7 @@ class KnowledgeBase:
             cat_dir = self.knowledge_dir / category
             if cat_dir.exists():
                 self._index[category] = []
-                for f in cat_dir.rglob("*"):
+                for f in sorted(cat_dir.rglob("*")):
                     if f.is_file() and f.suffix in (".md", ".txt", ".json", ".yaml", ".yml"):
                         try:
                             if f.suffix == ".json":
