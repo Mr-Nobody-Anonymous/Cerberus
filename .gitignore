@@ -101,6 +101,8 @@ infrastructure/ollama/models/
 _*.py
 _*.txt
 !_*.example.py
+!__init__.py
+!cyberai/ui/api/_helpers.py
 
 # Doctor / probe output artifacts
 doctor_output.txt

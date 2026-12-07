@@ -45,7 +45,7 @@ jobs:
           cache: pip
 
       - name: Install scan tools
-        run: pip install bandit[toml] pip-audit
+        run: pip install --upgrade pip "setuptools>=84.2.1" "filelock>=4.2.1" bandit[toml] pip-audit
 
       - name: Bandit static analysis
         # S101 (assert) is a test-file idiom; S104/S603/S607/S608 flag the
