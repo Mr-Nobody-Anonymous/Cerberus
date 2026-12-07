@@ -18,16 +18,16 @@ The orchestrator is the brain of the platform. It coordinates:
 __version__ = "0.1.0"
 __platform_name__ = "Cyber AI Orchestrator"
 
-from .orchestrator import Orchestrator
 from .memory.memory_manager import MemoryManager
+from .orchestrator import Orchestrator
 from .policies.policy_engine import PolicyEngine
 from .routing.model_router import ModelRouter
 from .tool_registry import ToolRegistry
 
 __all__ = [
-    "Orchestrator",
     "MemoryManager",
-    "PolicyEngine",
     "ModelRouter",
+    "Orchestrator",
+    "PolicyEngine",
     "ToolRegistry",
 ]

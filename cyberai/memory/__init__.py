@@ -10,6 +10,6 @@ Provides typed memory stores:
 - Experiment: Which generated strategy was tested and scored
 """
 
-from .memory_store import MemoryStore, MemoryEntry
+from .memory_store import MemoryEntry, MemoryStore
 
-__all__ = ["MemoryStore", "MemoryEntry"]
+__all__ = ["MemoryEntry", "MemoryStore"]

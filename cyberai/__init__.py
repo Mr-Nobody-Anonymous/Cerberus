@@ -19,6 +19,6 @@ from cyberai.orchestrator.master import CyberAIOrchestrator
 
 __all__ = [
     "CyberAIOrchestrator",
-    "__version__",
     "__platform_name__",
+    "__version__",
 ]

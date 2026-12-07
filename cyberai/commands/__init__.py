@@ -40,7 +40,7 @@ def load_builtin_commands(registry: CommandRegistry | None = None) -> CommandReg
         return reg
     for mod in _BUILTIN_MODULES:
         mod.register(reg)
-    setattr(reg, "_builtins_loaded", True)
+    reg._builtins_loaded = True
     return reg
 
 

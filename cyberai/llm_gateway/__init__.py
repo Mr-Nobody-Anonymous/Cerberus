@@ -18,10 +18,11 @@ blocked attempt.
 Prompts live with the agents; this module never hardcodes agent prompts.
 """
 
+import contextlib
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from cyberai.config import config, load_required_yaml
 from cyberai.llm_gateway import openai_compat
@@ -56,7 +57,7 @@ DEFAULT_HOP_TIMEOUTS = {
 
 # Fallback registry used only if models.yaml cannot be loaded (degrades
 # loudly with an error log; never silently).
-DEFAULT_MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
+DEFAULT_MODEL_REGISTRY: dict[str, dict[str, Any]] = {
     "local_reasoner": {
         "provider": "ollama",
         "default_model": "llama3.1:8b",
@@ -95,11 +96,11 @@ DEFAULT_MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
 }
 
 
-def _load_registry() -> Dict[str, Dict[str, Any]]:
+def _load_registry() -> dict[str, dict[str, Any]]:
     """Load the model registry from models.yaml, failing fast with context."""
     try:
         data = load_required_yaml(MODEL_REGISTRY_PATH, section="models")
-        registry: Dict[str, Dict[str, Any]] = {}
+        registry: dict[str, dict[str, Any]] = {}
         for alias, entry in data.items():
             if not isinstance(entry, dict) or "provider" not in entry:
                 logger.warning("Skipping invalid model registry entry %r", alias)
@@ -114,7 +115,7 @@ def _load_registry() -> Dict[str, Dict[str, Any]]:
         if not registry:
             raise ValueError("model registry is empty")
         return registry
-    except Exception as e:  # noqa: BLE001 — degrade loudly, never silently
+    except Exception as e:
         logger.error("Failed to load model registry from %s: %s — using defaults",
                      MODEL_REGISTRY_PATH, e)
         return {k: dict(v) for k, v in DEFAULT_MODEL_REGISTRY.items()}
@@ -128,8 +129,8 @@ class LLMGateway:
 
     def __init__(
         self,
-        config_path: Optional[Any] = None,  # kept for API compatibility
-        local_only: Optional[bool] = None,
+        config_path: Any | None = None,  # kept for API compatibility
+        local_only: bool | None = None,
         client_factory=None,
     ):
         # Privacy mode: explicit arg wins, else central config (env/.env aware)
@@ -161,12 +162,12 @@ class LLMGateway:
         self._client_factory = client_factory or self._default_client_factory
 
         # Model registry + cached health state
-        self._model_registry: Dict[str, Dict[str, Any]] = _load_registry()
+        self._model_registry: dict[str, dict[str, Any]] = _load_registry()
         self._apply_env_model_overrides()
-        self._ollama_available: Optional[bool] = None
-        self._ollama_models: List[str] = []
-        self._litellm_available: Optional[bool] = None
-        self._performance: Dict[str, List[Dict[str, Any]]] = {}
+        self._ollama_available: bool | None = None
+        self._ollama_models: list[str] = []
+        self._litellm_available: bool | None = None
+        self._performance: dict[str, list[dict[str, Any]]] = {}
 
     # ------------------------------------------------------------------
     # HTTP plumbing
@@ -192,7 +193,7 @@ class LLMGateway:
     # ------------------------------------------------------------------
     # Health checks (real network probes, not just config presence)
     # ------------------------------------------------------------------
-    async def check_ollama(self) -> Dict[str, Any]:
+    async def check_ollama(self) -> dict[str, Any]:
         """Ping Ollama's /api/tags and cache the installed model list."""
         url = f"{self.ollama_host}/api/tags"
         try:
@@ -207,12 +208,12 @@ class LLMGateway:
             self._ollama_available = False
             return {"status": "ERROR",
                     "message": f"Ollama returned status {resp.status_code}"}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             self._ollama_available = False
             logger.error("Ollama health probe failed: %s", e)
             return {"status": "OFFLINE", "message": str(e), "host": self.ollama_host}
 
-    async def check_litellm(self) -> Dict[str, Any]:
+    async def check_litellm(self) -> dict[str, Any]:
         """Ping the LiteLLM proxy /health endpoint."""
         if not self.litellm_master_key:
             self._litellm_available = False
@@ -226,13 +227,13 @@ class LLMGateway:
             self._litellm_available = resp.status_code == 200
             return {"status": "AVAILABLE" if resp.status_code == 200 else "ERROR",
                     "base": self.litellm_base}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             self._litellm_available = False
             logger.error("LiteLLM health probe failed: %s", e)
             return {"status": "OFFLINE", "message": str(e), "base": self.litellm_base}
 
 
-    async def health(self) -> Dict[str, Any]:
+    async def health(self) -> dict[str, Any]:
         """
         Probe every transport and report per-alias availability.
 
@@ -242,7 +243,7 @@ class LLMGateway:
         ollama = await self.check_ollama()
         litellm = await self.check_litellm()
 
-        aliases: Dict[str, Dict[str, Any]] = {}
+        aliases: dict[str, dict[str, Any]] = {}
         for alias, entry in self._model_registry.items():
             provider = entry.get("provider", "")
             model = entry.get("default_model", "")
@@ -297,13 +298,13 @@ class LLMGateway:
         return {"ollama": ollama, "litellm": litellm, "aliases": aliases,
                 "local_only": self.local_only}
 
-    async def health_check(self) -> Dict[str, Any]:
+    async def health_check(self) -> dict[str, Any]:
         """Alias of :meth:`health` (kept for backward compatibility)."""
         return await self.health()
 
     async def _probe_openai_compat(
-        self, alias: str, entry: Dict[str, Any],
-    ) -> Dict[str, Any]:
+        self, alias: str, entry: dict[str, Any],
+    ) -> dict[str, Any]:
         """Probe an OpenAI-compatible endpoint's /v1/models for health()."""
         endpoint = str(entry.get("endpoint", ""))
         url = openai_compat.models_url(endpoint)
@@ -314,10 +315,8 @@ class LLMGateway:
             if resp.status_code == 200:
                 model = entry.get("default_model", "")
                 served = []
-                try:
+                with contextlib.suppress(Exception):
                     served = [m.get("id", "") for m in resp.json().get("data", [])]
-                except Exception:  # noqa: BLE001 — models list is advisory
-                    pass
                 if model and served and model not in served:
                     return {
                         "status": "UNAVAILABLE", "provider": "openai_compatible",
@@ -333,7 +332,7 @@ class LLMGateway:
                 "model": entry.get("default_model", ""),
                 "reason": f"endpoint returned {resp.status_code}",
             }
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             return {
                 "status": "OFFLINE", "provider": "openai_compatible",
                 "model": entry.get("default_model", ""),
@@ -344,7 +343,7 @@ class LLMGateway:
     # ------------------------------------------------------------------
     # Model resolution
     # ------------------------------------------------------------------
-    def resolve_model(self, alias: str) -> Optional[Dict[str, Any]]:
+    def resolve_model(self, alias: str) -> dict[str, Any] | None:
         """Resolve a model alias to its registry entry."""
         if alias in self._model_registry:
             return self._model_registry[alias]
@@ -367,14 +366,11 @@ class LLMGateway:
             if self._ollama_available is False:
                 return False
             model_name = entry.get("default_model", "")
-            if self._ollama_models and model_name not in self._ollama_models:
-                return False
-            return True
+            return not (self._ollama_models and model_name not in self._ollama_models)
         if provider == "openai_compatible":
             endpoint = str(entry.get("endpoint", ""))
-            if self.local_only and not openai_compat.is_local_endpoint(endpoint):
-                return False
-            return True  # reachability is checked per-call via the chain
+            # reachability is checked per-call via the chain
+            return not (self.local_only and not openai_compat.is_local_endpoint(endpoint))
         if provider in ("openai", "anthropic"):
             if self.local_only:
                 return False
@@ -386,7 +382,7 @@ class LLMGateway:
     # Transport hops
     # ------------------------------------------------------------------
     async def _call_litellm(
-        self, alias: str, messages: List[Dict[str, str]],
+        self, alias: str, messages: list[dict[str, str]],
         max_tokens: int, temperature: float,
     ) -> str:
         """Hop 1 — OpenAI-compatible call through the LiteLLM proxy."""
@@ -411,7 +407,7 @@ class LLMGateway:
             return data["choices"][0]["message"]["content"]
 
     async def _call_ollama(
-        self, model_name: str, messages: List[Dict[str, str]],
+        self, model_name: str, messages: list[dict[str, str]],
         max_tokens: int, temperature: float,
     ) -> str:
         """Hop 2 — direct call to the local Ollama service (/api/chat)."""
@@ -430,7 +426,7 @@ class LLMGateway:
 
 
     async def _call_provider(
-        self, provider: str, model_name: str, messages: List[Dict[str, str]],
+        self, provider: str, model_name: str, messages: list[dict[str, str]],
         max_tokens: int, temperature: float,
     ) -> str:
         """Hop 3 — direct call to a cloud provider API (OpenAI/Anthropic)."""
@@ -489,7 +485,7 @@ class LLMGateway:
 
 
     async def _call_openai_compat(
-        self, entry: Dict[str, Any], messages: List[Dict[str, str]],
+        self, entry: dict[str, Any], messages: list[dict[str, str]],
         max_tokens: int, temperature: float,
     ) -> str:
         """Hop — call any OpenAI-compatible endpoint (vLLM, llama.cpp,
@@ -510,7 +506,7 @@ class LLMGateway:
     # ------------------------------------------------------------------
     # Completion entry point with transport fallback chain
     # ------------------------------------------------------------------
-    def _transport_chain(self, alias: str) -> List[str]:
+    def _transport_chain(self, alias: str) -> list[str]:
         """
         Ordered transport chain for an alias:
 
@@ -539,11 +535,11 @@ class LLMGateway:
         self,
         role: str = "reasoner",
         prompt: str = "",
-        messages: Optional[List[Dict[str, str]]] = None,
-        alias: Optional[str] = None,
-        max_tokens: Optional[int] = None,
-        temperature: Optional[float] = None,
-    ) -> Dict[str, Any]:
+        messages: list[dict[str, str]] | None = None,
+        alias: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> dict[str, Any]:
         """
         Generate a completion, walking the transport fallback chain:
         LiteLLM proxy -> direct Ollama -> direct provider API.
@@ -569,8 +565,8 @@ class LLMGateway:
 
         provider = entry.get("provider", "")
         concrete_model = entry.get("default_model", "")
-        errors: List[str] = []
-        blocked: List[str] = []
+        errors: list[str] = []
+        blocked: list[str] = []
 
 
         # local_only enforcement — at the gateway, before any network attempt
@@ -626,7 +622,7 @@ class LLMGateway:
                     "errors": errors,
                     "blocked": blocked,
                 }
-            except Exception as e:  # noqa: BLE001 — structured, logged fallback
+            except Exception as e:
                 msg = f"{hop_label}: {type(e).__name__}: {e}"
                 errors.append(msg)
                 logger.error("LLM hop failed (%s)", msg)
@@ -636,8 +632,8 @@ class LLMGateway:
 
     def _failure(
         self, alias: str, start: float,
-        errors: List[str], blocked: List[str],
-    ) -> Dict[str, Any]:
+        errors: list[str], blocked: list[str],
+    ) -> dict[str, Any]:
         """Uniform failure result — never fabricate content."""
         self._record_performance(alias, "complete", time.time() - start,
                                  success=False)
@@ -658,12 +654,12 @@ class LLMGateway:
     async def generate(
         self,
         role: str = "reasoner",
-        messages: Optional[List[Dict[str, str]]] = None,
+        messages: list[dict[str, str]] | None = None,
         prompt: str = "",
-        task_context: Optional[Dict[str, Any]] = None,
-        max_tokens: Optional[int] = None,
-        temperature: Optional[float] = None,
-    ) -> Dict[str, Any]:
+        task_context: dict[str, Any] | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> dict[str, Any]:
         """Alias of :meth:`complete` (kept for backward compatibility)."""
         return await self.complete(
             role=role, prompt=prompt, messages=messages,
@@ -685,9 +681,9 @@ class LLMGateway:
         if len(self._performance[key]) > 100:
             self._performance[key] = self._performance[key][-100:]
 
-    def get_performance_stats(self) -> Dict[str, Any]:
+    def get_performance_stats(self) -> dict[str, Any]:
         """Get model performance statistics for meta-learning."""
-        stats: Dict[str, Any] = {}
+        stats: dict[str, Any] = {}
         for key, records in self._performance.items():
             if not records:
                 continue
@@ -703,14 +699,14 @@ class LLMGateway:
     # ------------------------------------------------------------------
     # Registry access
     # ------------------------------------------------------------------
-    async def discover_models(self) -> List[Dict[str, Any]]:
+    async def discover_models(self) -> list[dict[str, Any]]:
         """Discover models actually installed on the local Ollama service."""
         health = await self.check_ollama()
         if health.get("status") != "AVAILABLE":
             return []
         return [{"name": m} for m in self._ollama_models]
 
-    def list_registry(self) -> List[Dict[str, Any]]:
+    def list_registry(self) -> list[dict[str, Any]]:
         """List all models in the registry with concrete names."""
         out = []
         for alias, entry in self._model_registry.items():
@@ -727,4 +723,4 @@ class LLMGateway:
         return out
 
 
-__all__ = ["LLMGateway", "ROLE_MODEL_MAP", "DEFAULT_MODEL_REGISTRY"]
+__all__ = ["DEFAULT_MODEL_REGISTRY", "ROLE_MODEL_MAP", "LLMGateway"]

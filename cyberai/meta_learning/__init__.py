@@ -6,6 +6,6 @@ class of task so the router can adapt over time based on measured
 performance rather than fixed configuration.
 """
 
-from .tracker import PerformanceTracker, PerformanceRecord
+from .tracker import PerformanceRecord, PerformanceTracker
 
-__all__ = ["PerformanceTracker", "PerformanceRecord"]
+__all__ = ["PerformanceRecord", "PerformanceTracker"]

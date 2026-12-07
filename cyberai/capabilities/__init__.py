@@ -5,6 +5,6 @@ The orchestrator reasons about capabilities rather than repository names.
 For example: "I need reconnaissance" instead of "Use Strix".
 """
 
-from .registry import CapabilityRegistry, CapabilityProvider
+from .registry import CapabilityProvider, CapabilityRegistry
 
-__all__ = ["CapabilityRegistry", "CapabilityProvider"]
+__all__ = ["CapabilityProvider", "CapabilityRegistry"]

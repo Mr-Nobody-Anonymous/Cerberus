@@ -1,21 +1,21 @@
 """Workflow definitions for the Cyber AI Orchestrator."""
 
-from .workflow_manager import WorkflowManager
 from .kill_chain import (
+    PHASE_ORDER,
     KillChainEngine,
-    TargetChain,
     Phase,
     PhaseStatus,
+    TargetChain,
     Verification,
-    PHASE_ORDER,
 )
+from .workflow_manager import WorkflowManager
 
 __all__ = [
-    "WorkflowManager",
+    "PHASE_ORDER",
     "KillChainEngine",
-    "TargetChain",
     "Phase",
     "PhaseStatus",
+    "TargetChain",
     "Verification",
-    "PHASE_ORDER",
+    "WorkflowManager",
 ]

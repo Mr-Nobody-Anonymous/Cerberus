@@ -17,7 +17,7 @@ Provides a controlled pipeline for AI-proposed code changes:
 The AI must NOT automatically overwrite its production code.
 """
 
-from .proposal import ImprovementProposal, ProposalStatus
 from .pipeline import SelfImprovementPipeline
+from .proposal import ImprovementProposal, ProposalStatus
 
 __all__ = ["ImprovementProposal", "ProposalStatus", "SelfImprovementPipeline"]

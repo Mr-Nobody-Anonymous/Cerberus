@@ -1,5 +1,5 @@
 """Verifier agent package."""
 
-from .verifier import VerifierAgent, UNVERIFIED, LIKELY, VERIFIED, REJECTED
+from .verifier import LIKELY, REJECTED, UNVERIFIED, VERIFIED, VerifierAgent
 
-__all__ = ["VerifierAgent", "UNVERIFIED", "LIKELY", "VERIFIED", "REJECTED"]
+__all__ = ["LIKELY", "REJECTED", "UNVERIFIED", "VERIFIED", "VerifierAgent"]

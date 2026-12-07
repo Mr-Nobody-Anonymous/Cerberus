@@ -25,8 +25,8 @@ from .exceptions import (
 )
 
 __all__ = [
-    "SecurityError",
     "CommandInjectionError",
-    "ResourceLimitError",
     "PolicyDeniedError",
+    "ResourceLimitError",
+    "SecurityError",
 ]

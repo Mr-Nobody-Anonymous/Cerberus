@@ -13,7 +13,7 @@ Or launch everything with:
     python start_cerberus.py
 """
 
-from cyberai.ui.server import app, EVENT_BUS, LiveEventBus
+from cyberai.ui.server import EVENT_BUS, LiveEventBus, app
 
-__all__ = ["app", "EVENT_BUS", "LiveEventBus"]
+__all__ = ["EVENT_BUS", "LiveEventBus", "app"]
 __version__ = "2.0.0"
