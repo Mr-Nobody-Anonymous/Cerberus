@@ -33,7 +33,7 @@ pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 
 # Static analysis / security scanning (CI: lint + security jobs)
-ruff==0.17.6
+ruff==0.17.7
 bandit[toml]==1.9.5
 pip-audit==2.10.1
 

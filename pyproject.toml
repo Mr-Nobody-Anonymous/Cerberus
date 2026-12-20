@@ -46,7 +46,7 @@ dev = [
     "pytest>=9.2.0,<10",
     "pytest-asyncio>=1.5.0,<2",
     "pytest-cov>=7.1.0,<8",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     "bandit[toml]>=1.7.0",
     "pip-audit>=2.10.1",
 ]
@@ -61,7 +61,7 @@ all = [
     "pytest>=9.2.0,<10",
     "pytest-asyncio>=1.5.0,<2",
     "pytest-cov>=7.1.0,<8",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     "bandit[toml]>=1.7.0",
     "pip-audit>=2.10.1",
 ]
